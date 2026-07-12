@@ -21,17 +21,22 @@
       forAllSystems = genAttrs targets;
       withPkgs = f: system: import nixpkgs { inherit system; } |> f;
       define = f: withPkgs f |> forAllSystems;
+      appendToName =
+        suffix: name: value:
+        nameValuePair "${name}-${suffix}" value;
+      defineConfig = f: system: withPkgs f system |> mapAttrs' (appendToName system);
+      defineConfigs = f: map (defineConfig f) targets |> mergeAttrsList;
     in
     {
-      nixosConfigurations = define (
+      nixosConfigurations = defineConfigs (
         pkgs:
         let
-          system = pkgs.stdenv.hostPlatform;
+          platform = pkgs.stdenv.hostPlatform;
         in
         {
           slim5x = nixosSystem {
             modules = [
-              { nixpkgs.buildPlatform = system; }
+              { nixpkgs.buildPlatform = platform; }
               ./slim5x
             ];
           };
@@ -42,10 +47,10 @@
         pkgs:
         let
           system = pkgs.stdenv.hostPlatform.system;
-          configs = nixosConfigurations.${system};
+          configs = self.nixosConfigurations;
         in
         {
-          slim5x-iso-installer = configs.slim5x.config.system.build.images.iso-installer;
+          slim5x-iso-installer = configs."slim5x-${system}".config.system.build.images.iso-installer;
         }
       );
 
